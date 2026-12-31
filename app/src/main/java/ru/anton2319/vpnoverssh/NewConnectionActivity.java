@@ -121,7 +121,11 @@ public class NewConnectionActivity extends AppCompatActivity {
         payloadProfiles = payloadManager.loadProfiles();
         List<String> labels = new ArrayList<>();
         labels.add("Direct SSH (no payload)");
-        for (PayloadProfile p : payloadProfiles) labels.add(p.name + " (" + p.proxyHost + ":" + p.proxyPort + ")");
+        for (PayloadProfile p : payloadProfiles) {
+            String route = (p.proxyHost == null || p.proxyHost.trim().isEmpty())
+                    ? "Direct Payload" : p.proxyHost + ":" + p.proxyPort;
+            labels.add(p.name + " (" + route + ")");
+        }
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         payloadSpinner.setAdapter(adapter);
