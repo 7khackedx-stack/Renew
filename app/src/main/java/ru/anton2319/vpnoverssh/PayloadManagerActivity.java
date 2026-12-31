@@ -79,8 +79,8 @@ public class PayloadManagerActivity extends AppCompatActivity {
         EditText payload = field("GET / HTTP/1.1[crlf]Host: [host_port][crlf]...", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         payload.setMinLines(4);
         payload.setGravity(Gravity.TOP | Gravity.START);
-        EditText proxyHost = field("ที่อยู่พร็อกซี (host หรือ [host])", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        EditText proxyPort = field("พอร์ต (เช่น 80 หรือ 8080)", InputType.TYPE_CLASS_NUMBER);
+        EditText proxyHost = field("Remote proxy host (เว้นว่าง = Direct Payload)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText proxyPort = field("Remote proxy port (เว้นว่าง = Direct Payload)", InputType.TYPE_CLASS_NUMBER);
 
         editor.addView(gap(18));
         editor.addView(name, matchWrap());
@@ -178,10 +178,12 @@ public class PayloadManagerActivity extends AppCompatActivity {
         String h = host.getText().toString().trim();
         String ps = port.getText().toString().trim();
         String body = payload.getText().toString();
-        int p;
-        try { p = Integer.parseInt(ps); } catch (Exception e) { p = -1; }
-        if (n.isEmpty() || h.isEmpty() || p < 1 || p > 65535 || body.trim().isEmpty()) {
-            Toast.makeText(this, "กรุณากรอกชื่อ Payload, Payload, Proxy Host และ Port ให้ถูกต้อง", Toast.LENGTH_LONG).show();
+        int p = 0;
+        boolean directPayload = h.isEmpty() && ps.isEmpty();
+        try { if (!ps.isEmpty()) p = Integer.parseInt(ps); } catch (Exception ignored) { p = -1; }
+        boolean proxyValid = directPayload || (!h.isEmpty() && p >= 1 && p <= 65535);
+        if (n.isEmpty() || !proxyValid || body.trim().isEmpty()) {
+            Toast.makeText(this, "กรุณากรอกชื่อและ Payload ให้ครบ หากใช้ Remote Proxy ต้องกรอก Host และ Port ให้ถูกต้อง (เว้นว่างทั้งคู่เพื่อใช้ Direct Payload)", Toast.LENGTH_LONG).show();
             return;
         }
         PayloadProfile profile = new PayloadProfile();
@@ -236,22 +238,27 @@ public class PayloadManagerActivity extends AppCompatActivity {
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         EditText n = field("ชื่อเพย์โหลด", InputType.TYPE_CLASS_TEXT); n.setText(profile.name);
-        EditText h = field("Proxy host", InputType.TYPE_TEXT_VARIATION_URI); h.setText(profile.proxyHost);
-        EditText p = field("Proxy port", InputType.TYPE_CLASS_NUMBER); p.setText(String.valueOf(profile.proxyPort));
+        EditText h = field("Remote proxy host (เว้นว่าง = Direct Payload)", InputType.TYPE_TEXT_VARIATION_URI); h.setText(profile.proxyHost);
+        EditText p = field("Remote proxy port (เว้นว่าง = Direct Payload)", InputType.TYPE_CLASS_NUMBER);
+        p.setText(profile.proxyPort > 0 ? String.valueOf(profile.proxyPort) : "");
         EditText body = field("Payload", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE); body.setMinLines(4); body.setText(profile.payload);
         form.addView(n); form.addView(h); form.addView(p); form.addView(body);
         new AlertDialog.Builder(this).setTitle("แก้ไข Payload").setView(form)
                 .setNegativeButton("ยกเลิก", null)
                 .setPositiveButton("บันทึก", (d, w) -> {
-                    int portValue;
-                    try { portValue = Integer.parseInt(p.getText().toString().trim()); } catch (Exception e) { portValue = -1; }
-                    if (n.getText().toString().trim().isEmpty() || h.getText().toString().trim().isEmpty()
-                            || portValue < 1 || portValue > 65535 || body.getText().toString().trim().isEmpty()) {
-                        Toast.makeText(this, "ข้อมูลไม่ครบหรือ Port ไม่ถูกต้อง", Toast.LENGTH_LONG).show();
+                    String hostValue = h.getText().toString().trim();
+                    String portText = p.getText().toString().trim();
+                    int portValue = 0;
+                    boolean directPayload = hostValue.isEmpty() && portText.isEmpty();
+                    try { if (!portText.isEmpty()) portValue = Integer.parseInt(portText); } catch (Exception ignored) { portValue = -1; }
+                    boolean proxyValid = directPayload || (!hostValue.isEmpty() && portValue >= 1 && portValue <= 65535);
+                    if (n.getText().toString().trim().isEmpty() || !proxyValid
+                            || body.getText().toString().trim().isEmpty()) {
+                        Toast.makeText(this, "ข้อมูลไม่ครบ หากใช้ Remote Proxy ต้องกรอก Host และ Port หรือเว้นว่างทั้งคู่เพื่อใช้ Direct Payload", Toast.LENGTH_LONG).show();
                         return;
                     }
                     profile.name = n.getText().toString().trim();
-                    profile.proxyHost = h.getText().toString().trim();
+                    profile.proxyHost = hostValue;
                     profile.proxyPort = portValue;
                     profile.payload = body.getText().toString();
                     manager.saveProfile(profile);
